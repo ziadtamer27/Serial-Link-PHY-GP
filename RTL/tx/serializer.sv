@@ -1,5 +1,5 @@
 module serializer (
-    input  logic       pclk,
+    input  logic       bit_rate_clk_div10,
     input  logic       bit_rate_clk,
     input  logic       rst_n,
     input  logic       enable,
@@ -14,7 +14,7 @@ module serializer (
     logic [3:0] count;
     logic       active;
 
-    always_ff @(posedge pclk or negedge rst_n) begin
+    always_ff @(posedge bit_rate_clk_div10 or negedge rst_n) begin
         if (!rst_n) begin
             parallel_reg <= 0;
             word_ready   <= 1'b0;
