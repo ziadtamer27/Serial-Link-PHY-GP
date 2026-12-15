@@ -48,30 +48,47 @@ function [bit_multiplier, valid, bit_multiplier_no_ffe] = get_bit_multiplier(bit
 end
 
 function [c_pre, c_post] = set_preset(preset)
+% SET_PRESET PCIe Tx Preset Ratios and Coefficient Values (Table 4-16: P0-P9).
     switch upper(preset)
-        case 'P4'
-            c_pre = 0;
-            c_post = 0;
-
         case 'P0'
-            c_pre = 0;
+            c_pre  = 0.000;
             c_post = -0.250;
 
         case 'P1'
-            c_pre = 0;
+            c_pre  = 0.000;
             c_post = -0.167;
 
-        case 'P9'
-            c_pre = -0.166;
-            c_post = 0;
+        case 'P2'
+            c_pre  = 0.000;
+            c_post = -0.200;
+
+        case 'P3'
+            c_pre  = 0.000;
+            c_post = -0.125;
+
+        case 'P4'
+            c_pre  = 0.000;
+            c_post = 0.000;
+
+        case 'P5'
+            c_pre  = -0.100;
+            c_post = 0.000;
+
+        case 'P6'
+            c_pre  = -0.125;
+            c_post = 0.000;
 
         case 'P7'
-            c_pre = -0.100;
+            c_pre  = -0.100;
             c_post = -0.200;
 
         case 'P8'
-            c_pre = -0.125;
+            c_pre  = -0.125;
             c_post = -0.125;
+
+        case 'P9'
+            c_pre  = -0.166;
+            c_post = 0.000;
 
         otherwise
             error('Unsupported preset: %s', preset);

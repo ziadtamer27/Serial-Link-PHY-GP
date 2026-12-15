@@ -1,37 +1,61 @@
-% List of videos by Adam Panagos
-% https://youtu.be/dmzikG1jZpU  | Butterworth Filter - 01 - Introduction
-% https://youtu.be/-EHRFrDujhc  | Butterworth Filter - 02 - Normalized Filter
-% https://youtu.be/XS4xibSOdmM  | Analyzing and Visualizing Data with MATLAB
-% https://www.mathworks.com/help/matlab/ref/cla.html
+function [smooth_tx_p, smooth_tx_n, smooth_v_diff, ...
+          total_tx_p, total_tx_n, total_v_diff, ...
+          refl_p, refl_n, gamma_L, gamma_S, one_way_ns, delay_ns] = channel_effect(raw_tx_p, raw_tx_n, v_cm, samples_per_bit, time_per_bit, atten_dB)
+% CHANNEL_EFFECT Pure channel filter & reflection model.
+%   ATTEN_DB (optional) = channel attenuation in dB at the Nyquist frequency (half the bit rate).
+%   Example: atten_dB = 3 -> -3 dB at Nyquist, atten_dB = 4 -> -4 dB at Nyquist.
 
-function [smooth_tx_p, smooth_tx_n, smooth_v_diff] = channel_effect(raw_tx_p, raw_tx_n, samples_per_bit, time_per_bit)
-% CHANNEL_EFFECT Pure channel filter model (4th-order low-pass channel response).
-%   Applies bandwidth-limiting channel ISI to oversampled TX+ and TX- waveforms.
+    if nargin < 6
+        atten_dB = 3;   % default attenuation (dB) at Nyquist
+    end
 
-    % Sampling frequency (Hz)
-    Fs = samples_per_bit / (time_per_bit * 1e-9);
+    % Sampling parameters
+    Fs = samples_per_bit / (time_per_bit * 1e-9); % Hz
 
-    % Apply fourth-order low-pass filter based on the reference transfer function
+    % Nyquist frequency = half the bit rate (time_per_bit is in ns)
+    bit_rate = 1 / (time_per_bit * 1e-9);   % bits/s
+    f_nyq    = bit_rate / 2;                % Hz  (e.g. 1 ns/bit -> 1 Gb/s -> 0.5 GHz)
+
+    % First-order low-pass filter whose cutoff is chosen to give atten_dB at f_nyq
     % ==============================================
-    Q = 0.7;                % Quality factor
-    f0 = 2e9;               % Natural frequency (Hz), example: 2 GHz
-    wnode = 2*pi*f0;        % Natural angular frequency (rad/s)
+    fc = channel_cutoff(atten_dB, f_nyq);   % Hz (Inf means no filtering)
+    wc = 2*pi*fc;                           % rad/s
+    % H1(s) = wc / (s + wc)
+    num1 = wc;
+    den1 = [1, wc];
 
-    % Second-order system coefficients: H2(s) = w0^2 / (s^2 + (w0/Q)*s + w0^2)
-    num = [wnode^2];
-    den = [1, wnode/Q, wnode^2];
+    % Convert continuous-time filter into a digital filter.
+    % Prewarping at f_nyq makes the digital response match the analog one exactly there.
+    if isinf(fc)
+        b = 1; a = 1;                       % 0 dB requested: pass-through
+    else
+        [b, a] = bilinear(num1, den1, Fs, f_nyq);
+    end
 
-    % Fourth-order system: cascade two identical second-order systems
-    num4 = conv(num, num);
-    den4 = conv(den, den);
+    % Filter AC swing around V_CM to avoid initial DC ramp artifact
+    smooth_tx_p = filter(b, a, raw_tx_p - v_cm) + v_cm;
+    smooth_tx_n = filter(b, a, raw_tx_n - v_cm) + v_cm;
 
-    % Convert continuous-time filter into a digital filter
-    [b, a] = bilinear(num4, den4, Fs);
-
-    % Apply the fourth-order low-pass filter
-    smooth_tx_p = filter(b, a, raw_tx_p);
-    smooth_tx_n = filter(b, a, raw_tx_n);
-
-    % Calculate differential voltage after the channel
+    % Calculate differential voltage after the channel (before reflections)
     smooth_v_diff = smooth_tx_p - smooth_tx_n;
+
+    % Add reflections (b, a are passed so echoes also suffer channel loss on extra round trips)
+    [total_tx_p, total_tx_n, total_v_diff, refl_p, refl_n, gamma_L, gamma_S, one_way_ns, delay_ns] = ...
+        reflection_effect(smooth_tx_p, smooth_tx_n, v_cm, samples_per_bit, time_per_bit, b, a);
+end
+
+function fc = channel_cutoff(atten_dB, f_nyq)
+    % CHANNEL_CUTOFF Cutoff frequency (Hz) of a first-order low-pass filter that
+    % attenuates by atten_dB at frequency f_nyq (Hz).
+    %
+    % |H(f)|^2 = 1 / (1 + (f/fc)^2)   ->   atten_dB = 10*log10(1 + (f_nyq/fc)^2)
+    %   =>  fc = f_nyq / sqrt(10^(atten_dB/10) - 1)
+    %
+    % atten_dB = 3 gives fc ~= f_nyq (the classic -3 dB point).
+    atten_dB = abs(atten_dB);   % accept 3 or -3
+    if atten_dB == 0
+        fc = Inf;               % no attenuation
+    else
+        fc = f_nyq / sqrt(10^(atten_dB/10) - 1);
+    end
 end
