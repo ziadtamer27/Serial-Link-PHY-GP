@@ -10,9 +10,9 @@ module BBPD(input logic clk,
     output logic Early,
     output logic Late,
 
-    output logic signed [1:0] phase_error,
+    output logic signed [1:0] phase_error
 
-    output logic valid );
+    );
     logic early0;
     logic late0;
     logic trans;
@@ -36,36 +36,16 @@ module BBPD(input logic clk,
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-
             Early       <= 1'b0;
             Late        <= 1'b0;
             phase_error <= 2'sd0;
-            valid       <= 1'b0;
-
         end
 
         else begin
-
-            valid <= sample_valid;
-
-            if (sample_valid) begin
-
                 Early       <= early0;
                 Late        <= late0;
-                phase_error <= error0;
-
-            end
-
-            else begin
-
-                Early       <= 1'b0;
-                Late        <= 1'b0;
-                phase_error <= 2'sd0;
-
-            end
-
+                phase_error <= phase_error0;
         end
-
     end
 
 
