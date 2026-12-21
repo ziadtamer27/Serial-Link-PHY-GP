@@ -22,7 +22,6 @@ module BBPD_top (
     output logic signed [1:0] e_odd
 
 );
-s
     BBPD BBPD_EVEN (
         .clk          (clk180),
         .rst_n        (rst_n),
